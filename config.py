@@ -422,10 +422,10 @@ W3DGE_CURVED_CONFIG = TabletConfig(        # rounder tablets, more curved writin
     **_FINE,
 )
 
-# run 4 w3dge size + writing over edges and ends
+# run 4 w3dge size + mix of boxy and rounded shapes, writing over edges and ends
 
 W3DGE_EDGE_CONFIG = TabletConfig(
-    geometry=GeometryConfig(**_MATCH_GEOM, epsilon_range=(0.4, 0.7), eta_range=(0.4, 0.7)),
+    geometry=GeometryConfig(**_MATCH_GEOM, epsilon_range=(0.4, 1.0), eta_range=(0.4, 1.0)),
     layout=LayoutConfig(
         target_sign_height_frac=0.06,
         project_iters=12,
