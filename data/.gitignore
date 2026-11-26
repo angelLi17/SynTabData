@@ -1,0 +1,5 @@
+# Downloaded datasets stay out of git; only the split lists are tracked.
+*
+!.gitignore
+!splits/
+!splits/*.txt
