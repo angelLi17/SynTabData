@@ -25,13 +25,19 @@ def main():
     ap.add_argument("metadata")
     ap.add_argument("--ratios", type=float, nargs=3, default=[0.75, 0.15, 0.10], metavar=("TRAIN", "DEV", "TEST"))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--only", help="text file of tablet ids; split only these (e.g. the wedge-annotated tablets)")
     ap.add_argument("-o", "--output", default="data/splits")
     args = ap.parse_args()
 
     total = sum(args.ratios)
     ratios = [r / total for r in args.ratios]
+    periods = read_tablets(args.metadata)
+    if args.only:
+        with open(args.only) as f:
+            keep = {line.strip() for line in f if line.strip()}
+        periods = {t: p for t, p in periods.items() if t in keep}
     by_period = defaultdict(list)
-    for tablet, period in read_tablets(args.metadata).items():
+    for tablet, period in periods.items():
         by_period[period].append(tablet)
 
     rng = random.Random(args.seed)
