@@ -1,66 +1,96 @@
-# SynTab
+# Synthetic-to-real 3D wedge detection on cuneiform tablets
 
-Procedural generation of labeled 3D cuneiform tablet meshes.
+Can a 3D model trained only on synthetic tablets find wedges on real ancient tablets as well as 2D models trained on real labels? No published work has measured this.
 
-SynTab creates synthetic training data for machine learning, 3D reconstruction, and computational paleography research. Given a database of cuneiform signs in PaleoCodage notation, it generates realistic 3D tablet meshes with wedge imprints carved via SDF-based boolean operations, together with per-vertex labels and W3C WebAnnotation JSON metadata.
+This repository is a fork of [SynTab](https://github.com/JanPhilipp-Bullenkamp/SynTab), a generator of labeled synthetic 3D tablets, extended with the data preparation and evaluation for this experiment. The generator itself is described in [SYNTAB.md](SYNTAB.md); findings so far are logged in [RESULTS.md](RESULTS.md).
 
-## Features
+## Plan
 
-- Superquadric tablet geometry
-- PaleoCodage string parsing into 2D wedge type/position/rotation parameters
-- Automatic sign layout on blank tablet
-- SDF-based boolean difference to carve wedge impressions into the mesh
-- Multi-step mesh post-processing: noise, remesh, smooth, subdivide
-- Different per-vertex wedge ID labels and W3C Web Annotation JSON with 3D bounding boxes
+1. **Train** a 3D PointNet++ model on SynTab synthetic tablets only.
+2. **Run** it on the HeiCuBeDa 3D scans of the MaiCuBeDa wedge-annotated tablets (7 test tablets).
+3. **Project** its predicted wedges onto the HeiCuBeDa renderings, turning each 3D wedge into a 2D polygon.
+4. **Score** those polygons against MaiCuBeDa's wedge annotations with the 2D papers' rule (overlap of 0.4 or more), reporting recall and precision.
+5. **Compare** with 2D models on the same answer key: the published results (Stötzner et al. 2023) or a 2D model retrained on our split.
 
-## Installation
+## Datasets
 
-Requires Python 3.10+.
+| Dataset | What it is | Role |
+| --- | --- | --- |
+| [SynTab](SYNTAB.md) | Synthetic 3D tablets with per-vertex wedge labels | Training data |
+| [HeiCuBeDa](https://doi.org/10.11588/data/IE8CCN) | Real 3D scans of the Hilprecht tablets, plus their renderings | What the model runs on; images for scoring |
+| [MaiCuBeDa](https://doi.org/10.11588/data/QSNIQ2) | Wedge polygons and types drawn on those renderings | The answer key |
+
+Downloaded data lives in `data/` and is not committed; only the split lists in `data/splits/` are tracked.
+
+## Rules that keep it fair
+
+- **Split by tablet:** the 31 wedge-annotated tablets are split 17 / 7 / 7 (train / dev / test), with front and back always together. Tune on dev tablets only and score the test tablets once.
+- **Synthetic labels:** wedges fully covered by later wedges have no labels and are not counted. Wedges under 0.5 mm² of visible surface are ignored in training and scoring; results are rechecked at 0.25 and 1.0 mm².
+- **Missing annotations:** score only inside annotated sign boxes, and lead with recall.
+
+## Setup
+
+Python 3.10 or later:
 
 ```bash
-pip install numpy trimesh scipy pymeshlab
+pip install numpy scipy trimesh pymeshlab pillow matplotlib remotezip
 ```
 
-## Quick Start
+## Workflow
+
+Run everything from the repository root.
+
+**1. Generate synthetic tablets** (presets in `config.py`; the current run uses `W3DGE_EDGE_CONFIG`):
 
 ```bash
-# Generate 10 labeled tablets (output in out/)
 python generate_tablets.py
-
-# Single sign on blank tablet using paleocode for debugging/visualization
-python generate_single_sign.py "d:c:d:c"
+python analysis/check_tablets.py out_edge_w3dge
 ```
 
-Output is written to `out/plys/`, `out/labels/`, `out/annotations/`, and `out/configs/`.
+**2. Get the real data.** Put the MaiCuBeDa mixed-rendering zip (`MaiCuBeDa_Annotations_Mixed.zip`) and metadata in `data/`, then fetch the HeiCuBeDa meshes and renderings for the wedge tablets only:
 
-## Configuration
+```bash
+python analysis/make_split.py data/maicubeda_data/translitmetadata.csv \
+    --only data/splits/wedge_tablets.txt --ratios 0.5 0.25 0.25 -o data/splits/wedges
+python analysis/make_split.py data/maicubeda_data/translitmetadata.csv --keep data/splits/wedges
+python analysis/fetch_heicubeda.py --images
+```
 
-All parameters are controlled in [config.py](config.py):
+**3. Align each mesh with its renderings:**
 
-| Class | Controls |
-|---|---|
-| `GeometryConfig` | Tablet dimensions and superquadric shape |
-| `WedgeCarvingConfig` | Wedge depth, angle, and tilt ranges |
-| `SdfConfig` | Voxel grid resolution and padding |
-| `PostprocessConfig` | Remesh iterations, smoothing, target vertex counts |
-| `LayoutConfig` | Sign spacing, margins, multi-column layout |
-| `PaleocodageConfig` | Stroke lengths and scaling factors |
-| `GenerationConfig` | Number of tablets, parallel workers, RNG seed |
-| `DebugTabletConfig` | Fixed tablet shape used by `generate_single_sign.py` |
+```bash
+python analysis/align_mesh.py
+```
 
-## Output Format
+**4. Make training patches:**
 
-Four files are generated per tablet:
+```bash
+python analysis/make_patches.py out_edge_w3dge -o patches
+```
 
-| File | Description |
-|---|---|
-| `out/plys/tablet_<id>.ply` | Binary PLY mesh |
-| `out/labels/tablet_<id>.txt` | Per-vertex wedge IDs (`vertex_index label_id`) |
-| `out/annotations/tablet_<id>.json` | W3C WebAnnotation with 3D bounding boxes |
-| `out/configs/tablet_<id>.json` | Generation parameters for reproducibility |
+Training, prediction and scoring code is still to come.
 
-Annotation entries follow the W3C Web Annotation Data Model and include wedge type, PaleoCodage string, transliteration, tablet face, and an axis-aligned 3D bounding box (`Box3DSelector`).
+## Analysis scripts
+
+| Script | What it does |
+| --- | --- |
+| `check_tablets.py` | Size, point spacing, wedges per face, and wedge ids with no labeled region |
+| `count_overlaps.py` | Pairs of wedges whose impressions touch |
+| `wedge_shapes.py` | Length, width and depth of every wedge; compares two datasets |
+| `layout_preview.py` | Where a config puts the writing, without carving |
+| `make_patches.py` | Cuts tablets into fixed-size training patches |
+| `make_split.py` | Train / dev / test split by tablet |
+| `fetch_heicubeda.py` | Downloads only the needed tablets from the HeiCuBeDa zips |
+| `align_mesh.py` | Projects meshes into their renderings and checks the alignment |
+
+## Future work
+
+- Fine-tune on real labels, to separate the effect of 3D from synthetic-only training.
+- Compare 3D and 2D on synthetic tablets by how much the writing bends with the surface.
+- Snap hand-drawn polygons to the mesh geometry.
+- Impression order of overlapping wedges, using W3Dge step-by-step scans.
+- Unlabeled tablets from other collections, such as the Sulaymaniyah Museum scans.
 
 ## License
 
-GNU GPL v3 — see [LICENSE](LICENSE).
+GNU GPL v3, as the original SynTab; see [LICENSE](LICENSE). The datasets carry their own licenses.
