@@ -3,3 +3,5 @@
 !.gitignore
 !splits/
 !splits/*.txt
+!splits/wedges/
+!splits/wedges/*.txt
