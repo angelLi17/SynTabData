@@ -34,7 +34,7 @@ def matches(name, numbers):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tablets", default="data/splits/wedge_tablets.txt")
-    ap.add_argument("--archives", nargs="+", default=list(ARCHIVES), choices=list(ARCHIVES))
+    ap.add_argument("--archives", nargs="+", default=[k for k in ARCHIVES if k.startswith("C_")], choices=list(ARCHIVES))
     ap.add_argument("--list", action="store_true", help="only list matching files")
     ap.add_argument("-o", "--output", default="data/heicubeda")
     args = ap.parse_args()
