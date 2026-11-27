@@ -1,0 +1,79 @@
+# Results log
+
+Findings so far, newest section last. Numbers come from the scripts in `analysis/`.
+
+**Question:** can a 3D model trained only on synthetic SynTab tablets find wedges on real tablets (HeiCuBeDa scans) as well as 2D models trained on real labels, scored against MaiCuBeDa's wedge annotations?
+
+## 2026-11-17: First synthetic tablets (`out_curved_w3dge`, 3 tablets)
+
+Checked with `check_tablets.py`, `count_overlaps.py`, `wedge_shapes.py`.
+
+| Check | Result |
+| --- | --- |
+| Size | 20 x 39 x 57-62 mm, as configured |
+| Point spacing | 0.081 mm mean |
+| Labeled wedges | 402-413 per tablet; 43-65 wedge ids per tablet have no labeled region |
+| Surface labeled as wedge | 64-68% of vertices |
+| Wedges per face | front 38%, back 37%, bottom 12%, top 11%, right 2%, left 0% |
+| Overlapping wedge pairs | about 800 per tablet; about 80% within one sign |
+| Wedge size | median 4.5 mm long, 2.2 mm wide; stamping depth 1.0-3.1 mm |
+
+- The "skipped wedges" warning is mostly overlap: a later wedge takes the shared region, so a fully covered earlier wedge loses all its labels. About 90% of missing ids are inside signs that are otherwise present.
+- SynTab subtracts all wedges in one step, so the final surface does not depend on stamping order. Synthetic tablets cannot teach impression order.
+- Synthetic tablets look dense: two thirds of the surface is wedge.
+
+## 2026-11-17: Sign layout against real tablets
+
+MaiCuBeDa sign boxes (752 tablet sides) against the 3 synthetic tablets:
+
+| Measure | Real | SynTab |
+| --- | --- | --- |
+| Sign height / line spacing | 0.91 | 0.90 |
+| Gap between neighboring signs / sign width | 0.01 | -0.15 (overlap) |
+| Sign width / height | 1.23 | 1.66 |
+
+Layout density matches real tablets. The high wedge coverage comes from large, deep wedges inside signs, not from the layout.
+
+## 2026-11-19: Writing on edges (`layout_preview.py`, 30 simulated tablets per setting)
+
+| Setting | Front + back | Long edges | Ends | Wedges in signs bending > 20 degrees |
+| --- | --- | --- | --- | --- |
+| `W3DGE_CURVED_CONFIG` (egg-shaped) | 77% | 20% | 3% | 8% |
+| Boxy, epsilon/eta 0.4-0.7 | 59% | 31% | 10% | 16% |
+| Mixed, epsilon/eta 0.4-1.0 | 68% | 26% | 5% | 12% |
+
+Rounder tablets do not give more strongly curved writing: boxy tablets concentrate curvature in the edges, and smaller margins let writing reach them. `W3DGE_EDGE_CONFIG` now uses the mixed setting.
+
+## 2026-11-20: Label rule for synthetic tablets
+
+- Fully covered wedges have no labels and are not counted (about 10% of stamped wedges).
+- Wedges under 0.5 mm^2 of visible surface (about 6% of labeled wedges) are marked "ignore" in training and scoring. Results will be rechecked at 0.25 and 1.0 mm^2.
+
+## 2026-11-26: Run 4 (`out_edge_w3dge`, 2 tablets, boxy preset)
+
+| | Tablet 0 | Tablet 1 |
+| --- | --- | --- |
+| Size (mm) | 20.5 x 40.1 x 50.5 | 19.2 x 41.0 x 68.6 |
+| Point spacing | 0.086 mm | 0.082 mm |
+| Wedges on ends | 13% | 3% |
+| Wedges on long edges | 29% | 36% |
+| Surface labeled as wedge | 75% | 64% |
+
+Edge writing improved from 2% to about 8% on the ends. Wedge density is still high.
+
+## 2026-11-26: Real data and splits
+
+- MaiCuBeDa wedge annotations: 6,218 wedges on 31 Hilprecht tablets (49 faces), with polygon and PaleoCodage type. A further 246 wedges are on a non-Hilprecht tablet and are excluded.
+- Polygons are rough four-sided shapes around each wedge, not traced outlines.
+- `annotations.ttl` holds sign annotations only (28,241); wedge annotations are in the mixed-rendering zip.
+- Splits by tablet (front and back always together), in `data/splits/`:
+  - Wedge tablets: 17 / 7 / 7 (train / dev / test), matching the 2D paper's 2:1:1 ratio.
+  - All 593 tablets: 440 / 90 / 63, stratified by period, each wedge tablet in the same set.
+
+## 2026-11-26: Mesh-to-rendering alignment (`align_mesh.py`, all 62 faces)
+
+- Renderings are cropped to the tablet's bounding box at 23.57-23.61 px/mm (about 600 DPI).
+- Front view: camera at +z, image flipped vertically. Back view: camera at -z, no flip (tablet turned over its bottom edge).
+- Alignment score (correlation of mesh curvature with rendering brightness): median 0.89, lowest 0.63 (backs of HS_760 and HS_906, likely uninscribed surfaces). Wrong orientations score below 0.1.
+- Remaining offset is under one pixel (about 0.02-0.04 mm), well below the roughness of the hand-drawn polygons.
+- Any mesh point can be placed on its rendering to within about one pixel, which is what scoring 3D predictions in 2D needs.
