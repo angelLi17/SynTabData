@@ -436,3 +436,16 @@ W3DGE_EDGE_CONFIG = TabletConfig(
     generation=GenerationConfig(base_seed=2468, workers=2),
     **_FINE,
 )
+
+# run 5 same as run 4, wedges pressed about 0.65x as deep to match real wedge sizes (see RESULTS.md)
+
+_EDGE_CARVING = W3DGE_EDGE_CONFIG.carving
+W3DGE_SHALLOW_CONFIG = dataclasses.replace(
+    W3DGE_EDGE_CONFIG,
+    carving=dataclasses.replace(
+        _EDGE_CARVING,
+        normal=dataclasses.replace(_EDGE_CARVING.normal, min_depth=0.016, max_depth=0.036),
+        small=dataclasses.replace(_EDGE_CARVING.small, min_depth=0.010, max_depth=0.021),
+        large=dataclasses.replace(_EDGE_CARVING.large, min_depth=0.029, max_depth=0.049),
+    ),
+)
