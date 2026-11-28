@@ -1,4 +1,5 @@
-"""Cut tablets into fixed-size training patches. Usage: python analysis/make_patches.py OUT_DIR -o patches"""
+"""Cut tablets into fixed-size training patches. Usage: python analysis/make_patches.py OUT_DIR -o patches
+Per-point "wedge" values: 0 background, 1 wedge, 2 ignore (a sliver wedge under --min-area mm^2)."""
 from __future__ import annotations
 
 import argparse
@@ -21,11 +22,25 @@ def vertex_normals(verts, faces):
     return vn / np.maximum(norm, 1e-12)
 
 
-def sample_patches(verts, normals, labels, *, base_label, radius, n_points, n_patches, wedge_frac, rng):
+IGNORE = 2
+
+
+def wedge_areas(verts, faces, labels):
+    """Visible surface area of each label in mesh units squared (each triangle split equally over its corners)."""
+    tri = verts[faces]
+    tri_area = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    area = np.zeros(labels.max() + 1)
+    for i in range(3):
+        np.add.at(area, labels[faces[:, i]], tri_area / 3)
+    return area
+
+
+def sample_patches(verts, normals, labels, *, base_label, slivers, radius, n_points, n_patches, wedge_frac, rng):
     tree = cKDTree(verts)
-    is_wedge = labels != base_label
+    is_sliver = np.isin(labels, slivers)
+    is_wedge = (labels != base_label) & ~is_sliver
     n_wedge = int(round(n_patches * wedge_frac)) if is_wedge.any() else 0
-    pools = [(np.flatnonzero(is_wedge), n_wedge), (np.flatnonzero(~is_wedge), n_patches - n_wedge)]
+    pools = [(np.flatnonzero(is_wedge), n_wedge), (np.flatnonzero(labels == base_label), n_patches - n_wedge)]
 
     xyz, nrm, inst, centers = [], [], [], []
     for pool, count in pools:
@@ -43,17 +58,19 @@ def sample_patches(verts, normals, labels, *, base_label, radius, n_points, n_pa
     if not xyz:
         return None
     inst = np.stack(inst)
+    wedge = (inst != base_label).astype(np.uint8)
+    wedge[np.isin(inst, slivers)] = IGNORE
     return {
         "xyz": np.stack(xyz),
         "normals": np.stack(nrm),
         "instance": inst,
-        "wedge": (inst != base_label).astype(np.uint8),
+        "wedge": wedge,
         "centers": np.stack(centers),
     }
 
 
 def write_preview(path, xyz, wedge):
-    colors = np.where(wedge[:, None] > 0, [220, 60, 40], [170, 170, 170])
+    colors = np.select([wedge[:, None] == 1, wedge[:, None] == IGNORE], [[220, 60, 40], [60, 120, 220]], [170, 170, 170])
     with open(path, "w") as f:
         f.write("ply\nformat ascii 1.0\n"
                 f"element vertex {len(xyz)}\n"
@@ -74,6 +91,7 @@ def main():
     ap.add_argument("--points", type=int, default=4096, help="points kept per patch")
     ap.add_argument("--per-tablet", type=int, default=200, help="patches per tablet")
     ap.add_argument("--wedge-frac", type=float, default=0.5, help="share of patches centred on a wedge")
+    ap.add_argument("--min-area", type=float, default=0.5, help="wedges with less visible area (mm^2) are ignored")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--preview", action="store_true", help="also write the first patch as a coloured PLY")
     ap.add_argument("-o", "--output", default="patches")
@@ -101,18 +119,24 @@ def main():
         if len(labels) != len(verts):
             print(f"{name}: {len(labels)} labels for {len(verts)} vertices, skipped")
             continue
+        area = wedge_areas(verts, faces, labels)
+        present = np.unique(labels[labels != args.base_label])
+        slivers = present[area[present] < args.min_area]
         patches = sample_patches(
             verts, vertex_normals(verts, faces), labels,
-            base_label=args.base_label, radius=args.radius, n_points=args.points,
+            base_label=args.base_label, slivers=slivers, radius=args.radius, n_points=args.points,
             n_patches=args.per_tablet, wedge_frac=args.wedge_frac, rng=rng,
         )
         if patches is None:
             print(f"{name}: no patches")
             continue
-        np.savez_compressed(os.path.join(args.output, name + ".npz"), radius=args.radius, **patches)
+        np.savez_compressed(os.path.join(args.output, name + ".npz"), radius=args.radius,
+                            min_area=args.min_area, **patches)
         n = len(patches["xyz"])
         total += n
-        print(f"{name}: {n} patches, {patches['wedge'].mean():.0%} of points are wedge")
+        w = patches["wedge"]
+        print(f"{name}: {n} patches; {len(slivers)} of {len(present)} wedges ignored as slivers; "
+              f"points: {np.mean(w == 1):.0%} wedge, {np.mean(w == IGNORE):.1%} ignore")
         if args.preview:
             write_preview(os.path.join(args.output, name + "_preview.ply"), patches["xyz"][0], patches["wedge"][0])
     print(f"wrote {total} patches to {args.output}/")

@@ -77,3 +77,21 @@ Edge writing improved from 2% to about 8% on the ends. Wedge density is still hi
 - Alignment score (correlation of mesh curvature with rendering brightness): median 0.89, lowest 0.63 (backs of HS_760 and HS_906, likely uninscribed surfaces). Wrong orientations score below 0.1.
 - Remaining offset is under one pixel (about 0.02-0.04 mm), well below the roughness of the hand-drawn polygons.
 - Any mesh point can be placed on its rendering to within about one pixel, which is what scoring 3D predictions in 2D needs.
+
+## 2026-11-27: Sliver rule and wedge sizes, synthetic vs real
+
+**Sliver rule** (`make_patches.py --min-area 0.5`): on the 3 run 4 tablets, 37-49 of about 450 wedges per tablet (about 9%) have less than 0.5 mm^2 of visible surface and are labeled "ignore". They are only 0.2-0.6% of patch points.
+
+**Wedge sizes** (`compare_wedge_sizes.py`, slivers excluded on both sides). Real sizes come from MaiCuBeDa polygons converted with the alignment scale; synthetic from run 4.
+
+| Median (middle half) | Real, 5,837 wedges | Synthetic, 1,255 wedges | Synthetic / real |
+| --- | --- | --- | --- |
+| Length | 3.15 mm (2.2-4.3) | 4.32 mm (3.0-6.0) | 1.37 |
+| Width | 1.24 mm (0.9-1.7) | 2.12 mm (1.4-3.0) | 1.70 |
+| Area | 2.9 mm^2 (1.6-4.8) | 5.4 mm^2 (2.6-10.0) | 1.85 |
+
+- Synthetic wedges are too big for every wedge type; worst is the Winkelhaken (`w`): about 2.1 mm real vs 5.1 mm synthetic.
+- Real signs on these tablets are about 5.9 mm tall, the same as synthetic signs, so the sign layout is right and only the wedges inside signs are too large.
+- Real polygons are drawn loosely around each wedge, so true real sizes are slightly smaller than measured.
+- Testing the cutter geometry without carving: visible wedge size is set by pressing depth; `base_wedge_size` has no effect, and the angle changes it only slightly. Visible size shrinks roughly in proportion to depth.
+- Next: `W3DGE_SHALLOW_CONFIG` scales all depth ranges by about 0.65 (normal wedges 0.8-1.8 mm instead of 1.25-2.75 mm). The geometry test predicts synthetic length about 2.9 mm and width about 1.4 mm. To be checked on 3 generated tablets.
