@@ -65,6 +65,10 @@ Edge writing improved from 2% to about 8% on the ends. Wedge density is still hi
 
 - MaiCuBeDa wedge annotations: 6,218 wedges on 31 Hilprecht tablets (49 faces), with polygon and PaleoCodage type. A further 246 wedges are on a non-Hilprecht tablet and are excluded.
 - Polygons are rough four-sided shapes around each wedge, not traced outlines.
+
+![MaiCuBeDa wedge polygons (red) and sign boxes (blue) on the HS_1001 front rendering, zoomed](figures/maicubeda_polygons_HS_1001_front.png)
+
+*HS_1001 front, zoomed: MaiCuBeDa wedge polygons (red) and sign boxes (blue) on the HeiCuBeDa MSII rendering.*
 - `annotations.ttl` holds sign annotations only (28,241); wedge annotations are in the mixed-rendering zip.
 - Splits by tablet (front and back always together), in `data/splits/`:
   - Wedge tablets: 17 / 7 / 7 (train / dev / test), matching the 2D paper's 2:1:1 ratio.
@@ -77,6 +81,10 @@ Edge writing improved from 2% to about 8% on the ends. Wedge density is still hi
 - Alignment score (correlation of mesh curvature with rendering brightness): median 0.89, lowest 0.63 (backs of HS_760 and HS_906, likely uninscribed surfaces). Wrong orientations score below 0.1.
 - Remaining offset is under one pixel (about 0.02-0.04 mm), well below the roughness of the hand-drawn polygons.
 - Any mesh point can be placed on its rendering to within about one pixel, which is what scoring 3D predictions in 2D needs.
+
+![HS_907 front: rendering with wedge polygons, and the mesh projected into the same frame](figures/alignment_HS_907_front.png)
+
+*HS_907 front. Left: the rendering the annotators used, with their wedge polygons. Right: the 3D mesh projected into the same frame, shaded by its own curvature, with the same polygons.*
 
 ## 2026-11-27: Sliver rule and wedge sizes, synthetic vs real
 
@@ -93,5 +101,10 @@ Edge writing improved from 2% to about 8% on the ends. Wedge density is still hi
 - Synthetic wedges are too big for every wedge type; worst is the Winkelhaken (`w`): about 2.1 mm real vs 5.1 mm synthetic.
 - Real signs on these tablets are about 5.9 mm tall, the same as synthetic signs, so the sign layout is right and only the wedges inside signs are too large.
 - Real polygons are drawn loosely around each wedge, so true real sizes are slightly smaller than measured.
+
+![Histograms of wedge length, width and area for real and synthetic wedges](figures/wedge_sizes_run4_vs_real.png)
+
+*Wedge length, width and area: real MaiCuBeDa wedges (blue, 5,837) and synthetic run 4 wedges (orange, 1,255), slivers excluded.*
+
 - Testing the cutter geometry without carving: visible wedge size is set by pressing depth; `base_wedge_size` has no effect, and the angle changes it only slightly. Visible size shrinks roughly in proportion to depth.
 - Next: `W3DGE_SHALLOW_CONFIG` scales all depth ranges by about 0.65 (normal wedges 0.8-1.8 mm instead of 1.25-2.75 mm). The geometry test predicts synthetic length about 2.9 mm and width about 1.4 mm. To be checked on 3 generated tablets.
