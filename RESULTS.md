@@ -108,3 +108,25 @@ Edge writing improved from 2% to about 8% on the ends. Wedge density is still hi
 
 - Testing the cutter geometry without carving: visible wedge size is set by pressing depth; `base_wedge_size` has no effect, and the angle changes it only slightly. Visible size shrinks roughly in proportion to depth.
 - Next: `W3DGE_SHALLOW_CONFIG` scales all depth ranges by about 0.65 (normal wedges 0.8-1.8 mm instead of 1.25-2.75 mm). The geometry test predicts synthetic length about 2.9 mm and width about 1.4 mm. To be checked on 3 generated tablets.
+
+## 2026-11-29: Run 5 (`out_shallow`, 3 tablets, `W3DGE_SHALLOW_CONFIG`)
+
+Same seed and tablet shapes as run 4, with wedges pressed about 0.65x as deep.
+
+| Median (middle half) | Real, 5,837 wedges | Run 4 | Run 5, 1,241 wedges | Run 5 / real |
+| --- | --- | --- | --- | --- |
+| Length | 3.15 mm (2.2-4.3) | 4.32 mm | 3.13 mm (2.2-4.3) | 1.00 |
+| Width | 1.24 mm (0.9-1.7) | 2.12 mm | 1.47 mm (1.1-2.0) | 1.18 |
+| Area | 2.9 mm^2 (1.6-4.8) | 5.4 mm^2 | 2.8 mm^2 (1.4-4.9) | 0.93 |
+
+![Histograms of wedge length, width and area for real and run 5 synthetic wedges](figures/wedge_sizes_run5_vs_real.png)
+
+*Wedge length, width and area: real MaiCuBeDa wedges (blue) and run 5 synthetic wedges (orange), slivers excluded.*
+
+- Length and area now match real wedges; width is still about 18% wide. Real polygons are drawn loosely, so the true width gap may be a little larger.
+- The Winkelhaken (`w`) is still too long: 3.7 mm synthetic vs 2.1 mm real. Other types are within about 15%.
+- Surface labeled as wedge fell from 64-75% to 45-59% of vertices.
+- Wedge ids with no labeled region fell from 43-65 to 26-38 per tablet, since shallower wedges overlap less.
+- Writing on edges and ends is unchanged: ends 10%, long edges 33% of wedges.
+- Size 20 x 40 x 50-69 mm and point spacing 0.085-0.092 mm, as configured.
+- Slivers under 0.5 mm^2: 50-68 of about 470 wedges per tablet.
