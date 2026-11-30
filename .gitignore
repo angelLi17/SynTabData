@@ -1,0 +1,9 @@
+# Generated tablets and patches are too large for git; keep them on disk or Savio scratch.
+out*/
+patches*/
+*.npz
+
+# Python and macOS clutter
+__pycache__/
+*.pyc
+.DS_Store

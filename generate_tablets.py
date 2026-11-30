@@ -343,21 +343,52 @@ def generate_dataset(
 #        exclude_faces=None,
 #    )
 
-#----run 5----
+#----run 5 and later: command line----
+# python generate_tablets.py --config W3DGE_SHALLOW_CONFIG --num 500 --out /path/to/out_train
+# With no options it repeats run 5 (3 tablets into ./out_shallow).
+def _parse_args():
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Generate synthetic tablets.")
+    ap.add_argument("--config", default="W3DGE_SHALLOW_CONFIG", help="name of a TabletConfig preset in config.py")
+    ap.add_argument("--num", type=int, default=3, help="number of tablets")
+    ap.add_argument("--out", default="./out_shallow", help="output folder")
+    ap.add_argument("--prefix", default="shallow", help="file name prefix")
+    ap.add_argument("--workers", type=int, default=None, help="parallel workers (default: from the preset)")
+    ap.add_argument("--seed", type=int, default=None, help="base seed (default: from the preset)")
+    ap.add_argument("--paleocodes", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "paleocodes.json"))
+    return ap.parse_args()
+
+
 if __name__ == "__main__":
-    from config import W3DGE_SHALLOW_CONFIG
+    import dataclasses
+
+    import config as config_module
+
+    args = _parse_args()
+    cfg = getattr(config_module, args.config)
+    generation = cfg.generation
+    if args.workers is not None:
+        generation = dataclasses.replace(generation, workers=args.workers)
+    if args.seed is not None:
+        generation = dataclasses.replace(generation, base_seed=args.seed)
+    cfg = dataclasses.replace(cfg, generation=generation)
+
+    out = os.path.abspath(args.out)
+    print(f"{args.num} tablets, preset {args.config}, {cfg.generation.workers} workers, "
+          f"seed {cfg.generation.base_seed}, into {out}", flush=True)
 
     generate_dataset(
-        cfg=W3DGE_SHALLOW_CONFIG,
-        paleocodes_path="./paleocodes.json",
+        cfg=cfg,
+        paleocodes_path=args.paleocodes,
         output_dirs={
-            "mesh": "./out_shallow/plys/",
-            "labels": "./out_shallow/labels/",
-            "annotations": "./out_shallow/annotations/",
-            "configs": "./out_shallow/configs/",
+            "mesh": os.path.join(out, "plys"),
+            "labels": os.path.join(out, "labels"),
+            "annotations": os.path.join(out, "annotations"),
+            "configs": os.path.join(out, "configs"),
         },
-        filename_prefix="shallow",
-        num_tablets=3,
+        filename_prefix=args.prefix,
+        num_tablets=args.num,
         sign_source="paleocode",
         exclude_faces=None,
     )

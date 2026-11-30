@@ -40,12 +40,15 @@ pip install numpy scipy trimesh pymeshlab pillow matplotlib remotezip
 
 Run everything from the repository root.
 
-**1. Generate synthetic tablets** (presets in `config.py`; the current run uses `W3DGE_EDGE_CONFIG`):
+**1. Generate synthetic tablets.** Presets live in `config.py`; `W3DGE_SHALLOW_CONFIG` matches real wedge sizes (see [RESULTS.md](RESULTS.md)). A small test run:
 
 ```bash
-python generate_tablets.py
-python analysis/check_tablets.py out_edge_w3dge
+python generate_tablets.py --config W3DGE_SHALLOW_CONFIG --num 3 --out out_shallow
+python analysis/check_tablets.py out_shallow
+python analysis/compare_wedge_sizes.py out_shallow
 ```
+
+The full training set (500 tablets, about 20-25 GB) runs on Savio, see below. Existing tablets in the output folder are skipped, so an interrupted run can be restarted.
 
 **2. Get the real data.** Put the MaiCuBeDa mixed-rendering zip (`MaiCuBeDa_Annotations_Mixed.zip`) and metadata in `data/`, then fetch the HeiCuBeDa meshes and renderings for the wedge tablets only:
 
@@ -69,6 +72,21 @@ python analysis/make_patches.py out_edge_w3dge -o patches
 ```
 
 Training, prediction and scoring code is still to come.
+
+## Running on Savio
+
+Code comes from GitHub; data stays in Savio scratch and is never committed.
+
+1. Clone the repository on Savio and create a conda environment named `tokenworks` with the packages from Setup.
+2. Fill in `YOUR_ACCOUNT` and `YOUR_USERNAME` in `scripts/savio_generate.sh`, then submit it from the repository root:
+
+```bash
+sbatch scripts/savio_generate.sh
+```
+
+It generates the tablets into `/global/scratch/users/YOUR_USERNAME/tokenworks/out_train`, checks them, and writes training patches to `.../patches_train`. Training jobs read the patches from there.
+
+3. Copy the real data (`data/` with the MaiCuBeDa zip and the HeiCuBeDa meshes) to the same scratch folder for evaluation, or fetch it again on Savio with `fetch_heicubeda.py`.
 
 ## Analysis scripts
 
